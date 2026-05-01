@@ -1,4 +1,0 @@
-
-> @zetheta/evaluation-worker@1.0.0 build D:\Zetheta\services\evaluation-worker
-> pnpm exec tsc -p tsconfig.json
-

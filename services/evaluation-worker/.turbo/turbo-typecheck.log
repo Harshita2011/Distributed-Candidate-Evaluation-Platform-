@@ -1,4 +1,0 @@
-
-> @zetheta/evaluation-worker@1.0.0 typecheck D:\Zetheta\services\evaluation-worker
-> pnpm exec tsc -p tsconfig.json --noEmit
-

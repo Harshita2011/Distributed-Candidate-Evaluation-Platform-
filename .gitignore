@@ -6,3 +6,6 @@ coverage
 .env.*
 !.env.example
 pnpm-lock.yaml
+**/.turbo
+audit
+.pnpm-store

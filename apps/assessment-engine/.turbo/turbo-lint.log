@@ -1,5 +1,0 @@
-
-> @zetheta/assessment-engine@1.0.0 lint D:\Zetheta\apps\assessment-engine
-> pnpm exec next lint
-
-✔ No ESLint warnings or errors

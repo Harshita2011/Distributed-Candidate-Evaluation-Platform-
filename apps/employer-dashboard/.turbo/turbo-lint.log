@@ -1,5 +1,0 @@
-
-> @zetheta/employer-dashboard@1.0.0 lint D:\Zetheta\apps\employer-dashboard
-> pnpm exec next lint
-
-✔ No ESLint warnings or errors

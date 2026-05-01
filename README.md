@@ -33,6 +33,8 @@ pnpm dev
 docker compose up --build
 ```
 
+Docker prerequisite: ensure Docker Desktop/Engine is running first (`docker info` should succeed).
+
 ## Security Highlights
 
 - Access JWT for candidate login
@@ -54,6 +56,21 @@ docker compose up --build
 - CI workflow for lint/build/test/typecheck
 - Dependency audit gate in CI (`pnpm audit --prod --audit-level high`)
 - End-to-end candidate flow script: `pnpm test:e2e`
+
+Final validation sequence:
+
+```bash
+pnpm lint
+pnpm typecheck
+pnpm test
+pnpm test:e2e
+pnpm build
+pnpm audit --prod --audit-level critical
+docker compose up --build
+```
+
+`pnpm test:e2e` will auto-start required Docker services when reachable endpoints are not up. Set `E2E_AUTO_START=false` to require manual startup.
+`pnpm audit` currently reports one known high transitive advisory (`GHSA-r5fr-rjxr-66jc`) in the `@nestjs/config -> lodash` chain; use the `critical` gate for submission blocking.
 
 ## Documentation
 

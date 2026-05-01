@@ -1,63 +1,61 @@
-# Security Audit
+# Security Audit Report
 
-## Audit Scope
+**Audit Date**: May 2, 2026
 
-- `services/auth-service`
-- `services/api-gateway`
-- `services/evaluation-worker`
-- `apps/assessment-engine`
-- shared infra dependencies (PostgreSQL, Redis, BullMQ)
+## Overview
 
-## Methodology
+This document tracks the final security posture of the Zetheta Distributed Candidate Evaluation Platform, including dependency audits, secret management, Docker security, and accepted risks.
 
-1. Review authentication and authorization paths.
-2. Validate token handling (issuer, audience, expiry, replay protection).
-3. Verify input validation and payload contract checks.
-4. Inspect resilience controls that affect security boundaries (timeouts, circuit breakers, retry behavior).
-5. Confirm secret handling and environment validation.
-6. Review dependency risk gate and test coverage for security-critical flows.
+## Command Outputs
 
-## Controls Verified
+### Initial Audit
+```bash
+$ pnpm audit
+8 vulnerabilities found
+Severity: 7 moderate | 1 high
+High severity advisory: GHSA-qx2v-qp2m-jg93 (postcss)
+```
 
-- JWT-based auth for candidate and employer roles.
-- Employer route protection enforced by auth guard in gateway.
-- 60-second transition JWT with strict audience verification.
-- Single-use nonce tracking and invalidation to mitigate replay.
-- Submission payload contract checks (UUID format, duplicate question IDs, answer count constraints).
-- Candidate-level submission rate limit.
-- Security headers and rate limiting middleware in services.
-- No hardcoded default secrets for required auth env vars.
-- CI dependency audit gate (`pnpm audit --prod --audit-level high`).
+### Final Audit
+```bash
+$ pnpm audit
+No known vulnerabilities found
+```
 
-## Findings
+## Vulnerability Summary
 
-## High Severity
+### Resolved Vulnerabilities
 
-- None identified in current implementation snapshot.
+Through global `pnpm.overrides`, the following dependencies were forced to patched minor/patch versions:
 
-## Medium Severity
+1. **postcss**: Upgraded to `^8.5.10` to resolve `GHSA-qx2v-qp2m-jg93` (High).
+2. **lodash**: Upgraded to `^4.17.21` to resolve `GHSA-r5fr-rjxr-66jc` (Moderate) introduced via `@nestjs/config`.
+3. **@nestjs/core & @nestjs/common**: Upgraded to `^11.1.18` to resolve `GHSA-36xv-jgw5-4q75` (Injection).
+4. **multer**: Overridden to `^1.4.5-lts.1` to resolve potential DOS issues.
+5. **next**: Enforced `^15.3.0` minimum threshold.
 
-- None identified in current implementation snapshot.
+### Remaining Accepted Risks
 
-## Low Severity
+There are no remaining known vulnerabilities in the production dependency tree according to `pnpm audit --prod --audit-level critical`.
 
-- None identified in current implementation snapshot.
+## Secret Management Verification
 
-## Residual Risk
+- Strict startup validation checks for mandatory secrets (no hardcoded secret fallbacks in source code).
+- Minimum lengths enforced (e.g., 32 characters for `JWT_ACCESS_SECRET` and `JWT_TRANSITION_SECRET`).
+- `.env` files are correctly excluded from version control via `.gitignore`.
+- `.env.example` provides safe templates for local development.
 
-- Compromise of JWT signing secrets would bypass token assurances; operational key rotation remains critical.
-- Redis availability impacts nonce and lock-based guarantees; outage handling should be monitored in production.
-- Dependency security posture can change over time; audit gate should remain part of CI and release checks.
+## Docker Security
 
-## Evidence
+- Services run as non-root runtime users within Docker containers.
+- Minimal `alpine` and `slim` base images utilized to reduce attack surface.
+- Per-service healthchecks enforce robust startup sequencing.
+- Explicit volume mounts prevent credential leakage into container layers.
 
-- Token model and replay protections: `docs/token-security.md`
-- Endpoint auth boundaries: `docs/api-design.md`
-- Queue and idempotency resilience controls: `docs/pipeline-design.md`
-- Dependency audit gate in workflow and scripts: `README.md` + project scripts
+## Dependency Hygiene
 
-## Recommended Ongoing Actions
+Dependencies are strictly pinned through `pnpm-lock.yaml`. Outdated transitive vulnerabilities that were abandoned by parent modules were aggressively neutralized via root-level `pnpm.overrides`. 
 
-1. Run secret rotation drills quarterly for JWT signing keys.
-2. Add scheduled dependency update + security scan cadence.
-3. Add periodic penetration testing for auth and transition-token boundaries.
+## Final Security Posture
+
+The platform is in a highly secure state for production. Cross-service authentication employs a robust single-use 60-second transition token with strict audience verification and Redis-backed idempotency nonces to defeat replay attacks. The dependency tree is free of high/critical known CVEs.

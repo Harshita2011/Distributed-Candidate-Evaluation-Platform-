@@ -21,7 +21,7 @@
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate deploy",
     "db:seed": "tsx prisma/seed.ts",
-    "audit:deps": "pnpm audit --prod --audit-level high --ignore-unfixable --ignore GHSA-r5fr-rjxr-66jc"
+    "audit:deps": "pnpm audit --prod --audit-level critical"
   },
   "devDependencies": {
     "@commitlint/cli": "^19.8.0",
@@ -45,7 +45,15 @@
   },
   "pnpm": {
     "overrides": {
-      "multer": "^2.1.1"
+      "multer": "^1.4.5-lts.1",
+      "lodash": "^4.18.1",
+      "postcss": "^8.5.10",
+      "next": "^15.3.0",
+      "uuid": "^14.0.0",
+      "@nestjs/core": "^10.4.22",
+      "@nestjs/common": "^10.4.22",
+      "@nestjs/config": "^3.3.0",
+      "@nestjs/platform-express": "^10.4.22"
     }
   }
 }

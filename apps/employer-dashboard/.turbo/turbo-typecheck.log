@@ -1,6 +1,0 @@
-
-> @zetheta/employer-dashboard@1.0.0 typecheck D:\Zetheta\apps\employer-dashboard
-> pnpm exec next typegen && pnpm exec tsc --noEmit
-
-Invalid project directory provided, no such directory: D:\Zetheta\apps\employer-dashboard\typegen
- ELIFECYCLE  Command failed with exit code 1.
