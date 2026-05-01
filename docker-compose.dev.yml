@@ -1,0 +1,36 @@
+services:
+  candidate-portal:
+    command: sh -c "corepack enable && pnpm install --frozen-lockfile=false && pnpm --filter @zetheta/candidate-portal dev"
+    volumes:
+      - ./:/app
+      - candidate_portal_node_modules:/app/apps/candidate-portal/node_modules
+      - root_node_modules:/app/node_modules
+    environment:
+      CHOKIDAR_USEPOLLING: "true"
+      WATCHPACK_POLLING: "true"
+
+  assessment-engine:
+    command: sh -c "corepack enable && pnpm install --frozen-lockfile=false && pnpm --filter @zetheta/assessment-engine dev"
+    volumes:
+      - ./:/app
+      - assessment_engine_node_modules:/app/apps/assessment-engine/node_modules
+      - root_node_modules:/app/node_modules
+    environment:
+      CHOKIDAR_USEPOLLING: "true"
+      WATCHPACK_POLLING: "true"
+
+  employer-dashboard:
+    command: sh -c "corepack enable && pnpm install --frozen-lockfile=false && pnpm --filter @zetheta/employer-dashboard dev"
+    volumes:
+      - ./:/app
+      - employer_dashboard_node_modules:/app/apps/employer-dashboard/node_modules
+      - root_node_modules:/app/node_modules
+    environment:
+      CHOKIDAR_USEPOLLING: "true"
+      WATCHPACK_POLLING: "true"
+
+volumes:
+  root_node_modules:
+  candidate_portal_node_modules:
+  assessment_engine_node_modules:
+  employer_dashboard_node_modules:

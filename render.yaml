@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: zetheta-api-gateway
+    env: node
+    rootDir: services/api-gateway
+    buildCommand: pnpm install && pnpm --filter @zetheta/api-gateway build
+    startCommand: pnpm --filter @zetheta/api-gateway start
+
+  - type: web
+    name: zetheta-auth-service
+    env: node
+    rootDir: services/auth-service
+    buildCommand: pnpm install && pnpm --filter @zetheta/auth-service build
+    startCommand: pnpm --filter @zetheta/auth-service start
+
+  - type: worker
+    name: zetheta-evaluation-worker
+    env: node
+    rootDir: services/evaluation-worker
+    buildCommand: pnpm install && pnpm --filter @zetheta/evaluation-worker build
+    startCommand: pnpm --filter @zetheta/evaluation-worker start

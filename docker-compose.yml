@@ -1,0 +1,240 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: zetheta-postgres
+    environment:
+      POSTGRES_DB: zetheta
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - '5433:5432'
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U postgres -d zetheta']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    container_name: zetheta-redis
+    ports:
+      - '6379:6379'
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  migrate:
+    image: node:20-bullseye-slim
+    working_dir: /app
+    volumes:
+      - ./:/app
+    command: sh -c "corepack enable && pnpm config set strict-ssl false && pnpm install --frozen-lockfile=false --prod=false && pnpm dlx prisma@5.22.0 generate && pnpm dlx prisma@5.22.0 migrate deploy && pnpm db:seed"
+    environment:
+      DATABASE_URL: postgresql://postgres:postgres@postgres:5432/zetheta?schema=public
+      CI: "true"
+      PRISMA_GENERATE_SKIP_AUTOINSTALL: "true"
+      PNPM_CONFIG_CONFIRM_MODULES_PURGE: "false"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  auth-service:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        TARGET: '@zetheta/auth-service'
+    env_file:
+      - services/auth-service/.env.example
+    environment:
+      AUTH_SERVICE_PORT: 4001
+      DATABASE_URL: postgresql://postgres:postgres@postgres:5432/zetheta?schema=public
+      REDIS_URL: redis://redis:6379
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET}
+      JWT_TRANSITION_SECRET: ${JWT_TRANSITION_SECRET}
+      EMPLOYER_EMAIL: ${EMPLOYER_EMAIL}
+      EMPLOYER_PASSWORD: ${EMPLOYER_PASSWORD}
+    ports:
+      - '4001:4001'
+    command: sh -c "corepack enable && pnpm --filter @zetheta/auth-service dev"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ['CMD-SHELL', 'wget -qO- http://localhost:4001/auth/health || exit 1']
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  api-gateway:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        TARGET: '@zetheta/api-gateway'
+    env_file:
+      - services/api-gateway/.env.example
+    environment:
+      API_GATEWAY_PORT: 4000
+      AUTH_SERVICE_URL: http://auth-service:4001
+      DATABASE_URL: postgresql://postgres:postgres@postgres:5432/zetheta?schema=public
+      REDIS_URL: redis://redis:6379
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET}
+    ports:
+      - '4000:4000'
+    command: sh -c "corepack enable && pnpm --filter @zetheta/api-gateway start"
+    depends_on:
+      auth-service:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ['CMD-SHELL', 'wget -qO- http://localhost:4000/employer/health || exit 1']
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  evaluation-worker:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        TARGET: '@zetheta/evaluation-worker'
+    env_file:
+      - services/evaluation-worker/.env.example
+    environment:
+      DATABASE_URL: postgresql://postgres:postgres@postgres:5432/zetheta?schema=public
+      REDIS_URL: redis://redis:6379
+      WORKER_METRICS_PORT: 4010
+    ports:
+      - '4010:4010'
+    command: sh -c "corepack enable && pnpm --filter @zetheta/evaluation-worker start"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ['CMD-SHELL', 'wget -qO- http://localhost:4010/ || exit 1']
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  assessment-engine:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        TARGET: '@zetheta/assessment-engine'
+    env_file:
+      - apps/assessment-engine/.env.example
+    environment:
+      DATABASE_URL: postgresql://postgres:postgres@postgres:5432/zetheta?schema=public
+      REDIS_URL: redis://redis:6379
+      AUTH_SERVICE_URL: http://auth-service:4001
+      PORT: 3002
+    ports:
+      - '3002:3002'
+    command: sh -c "corepack enable && pnpm --filter @zetheta/assessment-engine start"
+    depends_on:
+      auth-service:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ['CMD-SHELL', 'wget -qO- http://localhost:3002 || exit 1']
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  candidate-portal:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        TARGET: '@zetheta/candidate-portal'
+    env_file:
+      - apps/candidate-portal/.env.example
+    environment:
+      NEXT_PUBLIC_API_GATEWAY_URL: http://localhost:4000
+      NEXT_PUBLIC_ASSESSMENT_URL: http://localhost:3002
+      PORT: 3001
+    ports:
+      - '3001:3001'
+    command: sh -c "corepack enable && pnpm --filter @zetheta/candidate-portal start"
+    depends_on:
+      api-gateway:
+        condition: service_healthy
+    healthcheck:
+      test: ['CMD-SHELL', 'wget -qO- http://localhost:3001 || exit 1']
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  employer-dashboard:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        TARGET: '@zetheta/employer-dashboard'
+    env_file:
+      - apps/employer-dashboard/.env.example
+    environment:
+      NEXT_PUBLIC_API_GATEWAY_URL: http://localhost:4000
+      API_GATEWAY_URL: http://api-gateway:4000
+      PORT: 3003
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET}
+    ports:
+      - '3003:3003'
+    command: sh -c "corepack enable && pnpm --filter @zetheta/employer-dashboard start"
+    depends_on:
+      api-gateway:
+        condition: service_healthy
+    healthcheck:
+      test: ['CMD-SHELL', 'wget -qO- http://localhost:3003 || exit 1']
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  prometheus:
+    image: prom/prometheus:v2.53.0
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+    volumes:
+      - ./infra/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    ports:
+      - '9090:9090'
+    depends_on:
+      - auth-service
+      - api-gateway
+      - evaluation-worker
+
+  grafana:
+    image: grafana/grafana:11.0.0
+    ports:
+      - '3004:3000'
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: admin
+    volumes:
+      - ./infra/grafana/provisioning:/etc/grafana/provisioning
+      - ./infra/grafana/dashboards:/var/lib/grafana/dashboards
+    depends_on:
+      - prometheus
+
+volumes:
+  postgres_data:

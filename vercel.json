@@ -1,0 +1,8 @@
+{
+  "version": 2,
+  "builds": [
+    { "src": "apps/candidate-portal/package.json", "use": "@vercel/next" },
+    { "src": "apps/assessment-engine/package.json", "use": "@vercel/next" },
+    { "src": "apps/employer-dashboard/package.json", "use": "@vercel/next" }
+  ]
+}
