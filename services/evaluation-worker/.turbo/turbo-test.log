@@ -1,0 +1,13 @@
+
+> @zetheta/evaluation-worker@1.0.0 test D:\Zetheta\services\evaluation-worker
+> pnpm exec jest
+
+PASS src/worker/__tests__/chaos.spec.ts
+PASS src/worker/__tests__/scoring.spec.ts
+PASS src/worker/__tests__/retry.spec.ts
+
+Test Suites: 3 passed, 3 total
+Tests:       7 passed, 7 total
+Snapshots:   0 total
+Time:        5.941 s, estimated 6 s
+Ran all test suites.
