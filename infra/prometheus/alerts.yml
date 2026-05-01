@@ -1,0 +1,31 @@
+groups:
+  - name: zetheta-reliability
+    rules:
+      - alert: HighAuthProxyFailures
+        expr: rate(auth_proxy_request_failure_total[5m]) > 0.2
+        for: 3m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Auth proxy is failing at an elevated rate"
+      - alert: EvaluationQueueLagHigh
+        expr: evaluation_queue_lag_jobs > 50
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Evaluation queue lag is above threshold"
+      - alert: EvaluationSuccessRateLow
+        expr: evaluation_success_rate < 0.95
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Evaluation success rate dropped below SLO target"
+      - alert: ReplaySpike
+        expr: increase(evaluation_replay_total[10m]) > 25
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "DLQ replay volume spiked"
