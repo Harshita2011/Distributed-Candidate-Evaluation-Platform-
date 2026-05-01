@@ -1,0 +1,51 @@
+{
+  "name": "zetheta-platform",
+  "private": true,
+  "version": "1.0.0",
+  "packageManager": "pnpm@10.10.0",
+  "scripts": {
+    "build": "turbo run build --concurrency=1",
+    "dev": "turbo run dev --parallel",
+    "lint": "turbo run lint --concurrency=1",
+    "test": "turbo run test --concurrency=1",
+    "test:e2e": "tsx scripts/e2e-candidate-flow.ts",
+    "test:chaos": "pnpm --filter @zetheta/evaluation-worker test -- chaos.spec.ts",
+    "test:contracts": "pnpm --filter @zetheta/auth-service test -- dto-contract.spec.ts && pnpm --filter @zetheta/assessment-engine test",
+    "load:login": "k6 run load-tests/scenarios/login.js",
+    "load:token": "k6 run load-tests/scenarios/token-issuance.js",
+    "load:submit": "k6 run load-tests/scenarios/submission.js",
+    "load:fanout": "k6 run load-tests/scenarios/dashboard-fanout.js",
+    "typecheck": "turbo run typecheck --concurrency=1",
+    "format": "prettier --write .",
+    "prepare": "husky",
+    "db:generate": "prisma generate",
+    "db:migrate": "prisma migrate deploy",
+    "db:seed": "tsx prisma/seed.ts",
+    "audit:deps": "pnpm audit --prod --audit-level high --ignore-unfixable --ignore GHSA-r5fr-rjxr-66jc"
+  },
+  "devDependencies": {
+    "@commitlint/cli": "^19.8.0",
+    "@commitlint/config-conventional": "^19.8.0",
+    "eslint": "^9.25.0",
+    "eslint-config-next": "15.3.0",
+    "husky": "^9.1.7",
+    "lint-staged": "^15.5.0",
+    "prettier": "^3.5.3",
+    "turbo": "^2.5.0",
+    "typescript": "^5.8.3",
+    "prisma": "^5.22.0",
+    "tsx": "^4.19.3"
+  },
+  "dependencies": {
+    "@prisma/client": "^5.22.0",
+    "bcryptjs": "^2.4.3"
+  },
+  "lint-staged": {
+    "*.{ts,tsx,js,jsx,json,md,yml,yaml}": "prettier --write"
+  },
+  "pnpm": {
+    "overrides": {
+      "multer": "^2.1.1"
+    }
+  }
+}

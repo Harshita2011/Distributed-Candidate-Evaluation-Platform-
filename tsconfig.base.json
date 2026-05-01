@@ -1,0 +1,26 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "commonjs",
+    "declaration": true,
+    "removeComments": true,
+    "emitDecoratorMetadata": true,
+    "experimentalDecorators": true,
+    "allowSyntheticDefaultImports": true,
+    "esModuleInterop": true,
+    "sourceMap": true,
+    "outDir": "./dist",
+    "baseUrl": ".",
+    "skipLibCheck": true,
+    "strict": true,
+    "moduleResolution": "node",
+    "resolveJsonModule": true,
+    "types": ["node"],
+    "paths": {
+      "@zetheta/shared-types": ["packages/shared-types/src"],
+      "@zetheta/utils": ["packages/utils/src"],
+      "@zetheta/config": ["packages/config/src"],
+      "@zetheta/ui": ["packages/ui/src"]
+    }
+  }
+}
