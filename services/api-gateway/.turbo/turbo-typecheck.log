@@ -1,0 +1,4 @@
+
+> @zetheta/api-gateway@1.0.0 typecheck D:\Zetheta\services\api-gateway
+> node --max-old-space-size=4096 ./node_modules/typescript/bin/tsc -p tsconfig.json --noEmit
+
