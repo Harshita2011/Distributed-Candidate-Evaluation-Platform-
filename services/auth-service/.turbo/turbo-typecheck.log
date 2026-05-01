@@ -1,0 +1,4 @@
+
+> @zetheta/auth-service@1.0.0 typecheck D:\Zetheta\services\auth-service
+> pnpm exec tsc -p tsconfig.json --noEmit
+

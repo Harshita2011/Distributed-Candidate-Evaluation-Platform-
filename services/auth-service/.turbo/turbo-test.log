@@ -1,0 +1,13 @@
+
+> @zetheta/auth-service@1.0.0 test D:\Zetheta\services\auth-service
+> pnpm exec jest
+
+PASS src/auth/__tests__/token.util.spec.ts (5.387 s)
+PASS src/auth/__tests__/dto-contract.spec.ts (6.169 s)
+PASS src/auth/__tests__/transition-security.spec.ts (6.412 s)
+
+Test Suites: 3 passed, 3 total
+Tests:       9 passed, 9 total
+Snapshots:   0 total
+Time:        7.814 s, estimated 12 s
+Ran all test suites.
