@@ -1,0 +1,27 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --color-bg: #f2f6f8;
+  --color-fg: #12212e;
+  --color-primary: #0f766e;
+  --color-primary-strong: #115e59;
+  --color-accent: #f2c66d;
+  --color-accent-strong: #e8b74f;
+  --color-border: #d9e4ea;
+  --shadow-soft: 0 10px 30px rgba(14, 28, 45, 0.08);
+}
+
+body {
+  background:
+    radial-gradient(1300px circle at 10% -20%, rgba(60, 135, 183, 0.25), transparent 60%),
+    radial-gradient(800px circle at 90% 0%, rgba(18, 151, 126, 0.15), transparent 55%),
+    var(--color-bg);
+  color: var(--color-fg);
+  font-family: var(--font-body), 'Source Sans 3', sans-serif;
+}
+
+h1, h2, h3, h4, h5, h6 {
+  font-family: var(--font-heading), 'Space Grotesk', sans-serif;
+}
