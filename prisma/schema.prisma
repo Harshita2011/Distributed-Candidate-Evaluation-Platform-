@@ -1,0 +1,126 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum CandidateStatus {
+  APPLIED
+  ATTEMPTED
+  EVALUATED
+}
+
+enum ApplicationStatus {
+  CREATED
+  STARTED
+  SUBMITTED
+  EVALUATED
+}
+
+model Candidate {
+  id           String          @id @default(uuid()) @db.Uuid
+  email        String          @unique
+  name         String
+  passwordHash String          @map("password_hash")
+  status       CandidateStatus @default(APPLIED)
+  createdAt    DateTime        @default(now()) @map("created_at")
+  updatedAt    DateTime        @updatedAt @map("updated_at")
+
+  applications Application[]
+
+  @@index([email])
+  @@index([status])
+  @@map("candidates")
+}
+
+model Application {
+  id             String            @id @default(uuid()) @db.Uuid
+  candidateId    String            @db.Uuid @map("candidate_id")
+  sessionTokenId String?           @map("session_token_id")
+  startedAt      DateTime?         @map("started_at")
+  completedAt    DateTime?         @map("completed_at")
+  status         ApplicationStatus @default(CREATED)
+  createdAt      DateTime          @default(now()) @map("created_at")
+  updatedAt      DateTime          @updatedAt @map("updated_at")
+
+  candidate Candidate  @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  responses Response[]
+  score     Score?
+
+  @@index([candidateId, status])
+  @@index([startedAt])
+  @@map("applications")
+}
+
+model Question {
+  id            String      @id @default(uuid()) @db.Uuid
+  questionText  String      @map("question_text")
+  options       Json
+  correctAnswer String      @map("correct_answer")
+  createdAt     DateTime    @default(now()) @map("created_at")
+
+  responses Response[]
+
+  @@map("questions")
+}
+
+model Response {
+  id             String   @id @default(uuid()) @db.Uuid
+  applicationId  String   @db.Uuid @map("application_id")
+  questionId     String   @db.Uuid @map("question_id")
+  selectedAnswer String   @map("selected_answer")
+  submittedAt    DateTime @default(now()) @map("submitted_at")
+  submissionId   String   @db.Uuid @map("submission_id")
+
+  application Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  question    Question    @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@index([applicationId])
+  @@index([submittedAt])
+  @@index([submissionId])
+  @@unique([applicationId, questionId])
+  @@map("responses")
+}
+
+model Score {
+  id            String   @id @default(uuid()) @db.Uuid
+  applicationId String   @unique @db.Uuid @map("application_id")
+  score         Int
+  percentage    Float
+  evaluatedAt   DateTime @default(now()) @map("evaluated_at")
+  workerVersion String   @map("worker_version")
+
+  application Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+
+  @@index([evaluatedAt])
+  @@map("scores")
+}
+
+model FailedEvaluationJob {
+  id             String   @id @default(uuid()) @db.Uuid
+  submissionId   String   @db.Uuid @map("submission_id")
+  applicationId  String   @db.Uuid @map("application_id")
+  candidateId    String   @db.Uuid @map("candidate_id")
+  payload        Json
+  failureReason  String   @map("failure_reason")
+  retryCount     Int      @default(0) @map("retry_count")
+  nextRetryAt    DateTime @map("next_retry_at")
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  @@index([nextRetryAt])
+  @@unique([submissionId, applicationId])
+  @@map("failed_evaluation_jobs")
+}
+
+model UsedNonce {
+  id        String   @id @default(uuid()) @db.Uuid
+  nonce     String   @unique
+  expiresAt DateTime @map("expires_at")
+  usedAt    DateTime @default(now()) @map("used_at")
+
+  @@index([expiresAt])
+  @@map("used_nonces")
+}
