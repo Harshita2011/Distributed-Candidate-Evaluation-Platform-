@@ -3,9 +3,9 @@ import { PrismaClient } from '@prisma/client';
 import * as bcrypt from 'bcryptjs';
 import { SignJWT, jwtVerify } from 'jose';
 import Redis from 'ioredis';
-import { randomUUID } from 'crypto';
+import { createHash, randomUUID, timingSafeEqual } from 'crypto';
 import { EmployerLoginDto, LoginDto, RegisterDto, TransitionDto } from './dto';
-import { getTransitionExpiry, TRANSITION_TTL_SECONDS } from './token.util';
+import { getTransitionExpiry, TRANSITION_TTL_SECONDS, JWT_ISSUER, JWT_AUDIENCE, TRANSITION_AUDIENCE } from './token.util';
 import { Counter } from 'prom-client';
 import { authEnv } from '../env';
 
@@ -20,6 +20,21 @@ const transitionVerifyFailureCounter = new Counter({
   help: 'Total number of transition token verification failures',
 });
 
+const isEmailMatch = (emailA: string, emailB: string): boolean => {
+  const hashA = createHash('sha256').update(emailA).digest();
+  const hashB = createHash('sha256').update(emailB).digest();
+  return timingSafeEqual(hashA, hashB);
+};
+
+const isPasswordMatch = async (provided: string, expectedOrHash: string): Promise<boolean> => {
+  if (expectedOrHash.startsWith('$2a$') || expectedOrHash.startsWith('$2b$')) {
+    return bcrypt.compare(provided, expectedOrHash);
+  }
+  const hashProvided = createHash('sha256').update(provided).digest();
+  const hashExpected = createHash('sha256').update(expectedOrHash).digest();
+  return timingSafeEqual(hashProvided, hashExpected);
+};
+
 @Injectable()
 export class AuthService {
   private readonly accessSecret = new TextEncoder().encode(authEnv.accessSecret);
@@ -28,10 +43,10 @@ export class AuthService {
   async register(dto: RegisterDto) {
     const existing = await prisma.candidate.findUnique({ where: { email: dto.email } });
     if (existing) {
-      throw new ConflictException('Candidate already exists');
+      throw new ConflictException('Unable to register candidate with the provided email');
     }
 
-    const passwordHash = await bcrypt.hash(dto.password, 10);
+    const passwordHash = await bcrypt.hash(dto.password, 12);
     const candidate = await prisma.candidate.create({
       data: {
         email: dto.email,
@@ -75,7 +90,10 @@ export class AuthService {
   }
 
   async employerLogin(dto: EmployerLoginDto) {
-    if (dto.email !== authEnv.employerEmail || dto.password !== authEnv.employerPassword) {
+    const emailMatches = isEmailMatch(dto.email, authEnv.employerEmail);
+    const passwordMatches = await isPasswordMatch(dto.password, authEnv.employerPassword);
+
+    if (!emailMatches || !passwordMatches) {
       throw new UnauthorizedException('Invalid employer credentials');
     }
 
@@ -103,9 +121,10 @@ export class AuthService {
       candidateId: dto.candidateId,
       sessionId: dto.sessionId,
       nonce,
-      aud: 'assessment-engine',
     })
       .setProtectedHeader({ alg: 'HS256' })
+      .setIssuer(JWT_ISSUER)
+      .setAudience(TRANSITION_AUDIENCE)
       .setIssuedAt(now)
       .setExpirationTime(exp)
       .sign(this.transitionSecret);
@@ -125,7 +144,8 @@ export class AuthService {
     try {
       payload = (
         await jwtVerify(token, this.transitionSecret, {
-          audience: 'assessment-engine',
+          issuer: JWT_ISSUER,
+          audience: TRANSITION_AUDIENCE,
         })
       ).payload;
     } catch {
@@ -138,19 +158,44 @@ export class AuthService {
     const candidateId = String(payload.candidateId);
 
     const nonceKey = `nonce:${nonce}`;
-    const nonceValue = await redis.get(nonceKey);
-    if (!nonceValue) {
+    let result: number;
+
+    if (typeof redis.eval === 'function') {
+      const luaScript = `
+        local val = redis.call("get", KEYS[1])
+        if not val then
+          return 0
+        end
+        if val ~= ARGV[1] then
+          return -1
+        end
+        redis.call("del", KEYS[1])
+        return 1
+      `;
+      result = (await redis.eval(luaScript, 1, nonceKey, sessionId)) as number;
+    } else {
+      const nonceValue = await redis.get(nonceKey);
+      if (!nonceValue) {
+        result = 0;
+      } else if (nonceValue !== sessionId) {
+        result = -1;
+      } else {
+        const deleted = await redis.del(nonceKey);
+        result = deleted ? 1 : -2;
+      }
+    }
+
+    if (result === 0) {
       transitionVerifyFailureCounter.inc();
       throw new UnauthorizedException('Transition token already used or expired');
     }
 
-    if (nonceValue !== sessionId) {
+    if (result === -1) {
       transitionVerifyFailureCounter.inc();
       throw new UnauthorizedException('Session mismatch');
     }
 
-    const deleted = await redis.del(nonceKey);
-    if (!deleted) {
+    if (result === -2) {
       transitionVerifyFailureCounter.inc();
       throw new UnauthorizedException('Transition token already consumed');
     }
@@ -174,6 +219,8 @@ export class AuthService {
     return new SignJWT({ email, type: 'access', role: 'candidate' })
       .setProtectedHeader({ alg: 'HS256' })
       .setSubject(candidateId)
+      .setIssuer(JWT_ISSUER)
+      .setAudience(JWT_AUDIENCE)
       .setIssuedAt()
       .setExpirationTime('1h')
       .sign(this.accessSecret);
@@ -183,6 +230,8 @@ export class AuthService {
     return new SignJWT({ email, type: 'access', role: 'employer' })
       .setProtectedHeader({ alg: 'HS256' })
       .setSubject('employer')
+      .setIssuer(JWT_ISSUER)
+      .setAudience(JWT_AUDIENCE)
       .setIssuedAt()
       .setExpirationTime('1h')
       .sign(this.accessSecret);
@@ -190,7 +239,10 @@ export class AuthService {
 
   private async verifyAccessToken(token: string) {
     try {
-      const { payload } = await jwtVerify(token, this.accessSecret);
+      const { payload } = await jwtVerify(token, this.accessSecret, {
+        issuer: JWT_ISSUER,
+        audience: JWT_AUDIENCE,
+      });
       return payload;
     } catch {
       throw new UnauthorizedException('Invalid access token');

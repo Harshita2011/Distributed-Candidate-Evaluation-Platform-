@@ -31,15 +31,22 @@ export class DlqService implements OnModuleDestroy {
   }
 
   async replayAll(limit = 50) {
-    const items = await this.list(limit);
-    for (const item of items) {
-      await prisma.failedEvaluationJob.update({
-        where: { id: item.id },
-        data: { nextRetryAt: new Date(), retryCount: 0 },
-      });
-      replayCounter.inc();
+    const safeLimit = Math.min(Math.max(limit, 1), 200);
+    const items = await prisma.failedEvaluationJob.findMany({
+      orderBy: { createdAt: 'asc' },
+      take: safeLimit,
+      select: { id: true },
+    });
+    if (!items.length) {
+      return { replayed: 0 };
     }
-    return { replayed: items.length };
+    const ids = items.map((i) => i.id);
+    const updated = await prisma.failedEvaluationJob.updateMany({
+      where: { id: { in: ids } },
+      data: { nextRetryAt: new Date(), retryCount: 0 },
+    });
+    replayCounter.inc(updated.count);
+    return { replayed: updated.count };
   }
 
   async onModuleDestroy() {

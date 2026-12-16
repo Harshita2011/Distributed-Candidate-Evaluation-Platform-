@@ -1,15 +1,17 @@
 FROM node:20-bullseye-slim AS base
 RUN corepack enable
+RUN corepack prepare pnpm@10.10.0 --activate
 WORKDIR /app
 
 FROM base AS deps
-RUN pnpm config set strict-ssl false
 COPY package.json pnpm-workspace.yaml turbo.json tsconfig.base.json tsconfig.json ./
+COPY pnpm-lock.yaml ./
+RUN pnpm config set strict-ssl false
 COPY apps ./apps
 COPY services ./services
 COPY packages ./packages
 COPY prisma ./prisma
-RUN pnpm install --frozen-lockfile=false
+RUN pnpm install --frozen-lockfile
 
 FROM base AS builder
 COPY --from=deps /app /app

@@ -17,7 +17,22 @@ async function bootstrap() {
     });
   }
 
-  const app = await NestFactory.create(AppModule, { cors: true });
+  const allowedOrigins = process.env.CORS_ALLOWED_ORIGINS
+    ? process.env.CORS_ALLOWED_ORIGINS.split(',').map((o) => o.trim())
+    : [
+        'http://localhost:3000',
+        'http://localhost:3001',
+        'http://localhost:3002',
+        'http://localhost:3003',
+        'http://localhost:4000',
+      ];
+
+  const app = await NestFactory.create(AppModule, {
+    cors: {
+      origin: allowedOrigins,
+      credentials: true,
+    },
+  });
   app.enableShutdownHooks();
   app.use(helmet());
   app.use(
@@ -28,6 +43,17 @@ async function bootstrap() {
       legacyHeaders: false,
     }),
   );
+
+  const authEndpointLimiter = rateLimit({
+    windowMs: 60_000,
+    max: 20,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { statusCode: 429, message: 'Too many authentication attempts, please try again later' },
+  });
+  app.use('/auth/login', authEndpointLimiter);
+  app.use('/auth/register', authEndpointLimiter);
+  app.use('/auth/employer/login', authEndpointLimiter);
   app.use((req: Request, res: Response, next: NextFunction) => {
     const requestId = req.headers['x-request-id']?.toString() ?? randomUUID();
     res.setHeader('x-request-id', requestId);

@@ -52,6 +52,7 @@ model Application {
 
   @@index([candidateId, status])
   @@index([startedAt])
+  @@index([status])
   @@map("applications")
 }
 

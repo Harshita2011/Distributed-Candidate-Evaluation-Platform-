@@ -23,7 +23,12 @@ export async function middleware(request: NextRequest) {
   }
 
   try {
-    const payload = (await jwtVerify(token, getSecret())).payload as Record<string, unknown>;
+    const payload = (
+      await jwtVerify(token, getSecret(), {
+        issuer: 'zetheta-auth',
+        audience: 'zetheta-platform',
+      })
+    ).payload as Record<string, unknown>;
     if (payload.role !== 'employer') {
       return NextResponse.redirect(new URL(loginPath, request.url));
     }

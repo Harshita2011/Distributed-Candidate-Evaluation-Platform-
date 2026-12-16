@@ -41,19 +41,20 @@ export async function POST(request: NextRequest) {
       });
     }
 
-    await prisma.application.update({
-      where: { id: application.id },
-      data: {
-        sessionTokenId: verifyData.sessionId,
-        status: 'STARTED',
-        startedAt: new Date(),
-      },
-    });
-
-    await prisma.candidate.update({
-      where: { id: verifyData.candidateId },
-      data: { status: 'ATTEMPTED' },
-    });
+    await prisma.$transaction([
+      prisma.application.update({
+        where: { id: application.id },
+        data: {
+          sessionTokenId: verifyData.sessionId,
+          status: 'STARTED',
+          startedAt: new Date(),
+        },
+      }),
+      prisma.candidate.update({
+        where: { id: verifyData.candidateId },
+        data: { status: 'ATTEMPTED' },
+      }),
+    ]);
 
     return NextResponse.json({
       valid: true,

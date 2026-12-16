@@ -109,6 +109,7 @@ export async function POST(request: NextRequest) {
       requestedAt: new Date().toISOString(),
     };
 
+    let queued = false;
     try {
       await getEvaluationQueue().add('evaluation.requested', jobPayload, {
         attempts: 5,
@@ -118,8 +119,9 @@ export async function POST(request: NextRequest) {
         },
         removeOnComplete: 100,
         removeOnFail: 1000,
-        jobId: jobPayload.idempotencyKey,
+        jobId: `${applicationId}-${submissionId}`,
       });
+      queued = true;
     } catch (error) {
       await prisma.failedEvaluationJob.create({
         data: {
@@ -153,7 +155,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({
       ok: true,
       submissionId,
-      queued: true,
+      queued,
     });
   } catch (error) {
     return NextResponse.json(

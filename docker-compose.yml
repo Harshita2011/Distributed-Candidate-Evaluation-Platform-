@@ -7,7 +7,7 @@ services:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
     ports:
-      - '5433:5432'
+      - '5435:5432'
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -216,12 +216,9 @@ services:
       - '--config.file=/etc/prometheus/prometheus.yml'
     volumes:
       - ./infra/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./infra/prometheus/alerts.yml:/etc/prometheus/alerts.yml:ro
     ports:
       - '9090:9090'
-    depends_on:
-      - auth-service
-      - api-gateway
-      - evaluation-worker
 
   grafana:
     image: grafana/grafana:11.0.0
