@@ -1,4 +1,4 @@
-# Zetheta Distributed Candidate Evaluation Platform
+#  Distributed Candidate Evaluation Platform
 
 This monorepo implements a production-style distributed candidate evaluation platform with secure cross-app authentication, asynchronous scoring, realtime employer updates, and observability.
 
